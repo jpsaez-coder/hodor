@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Alternate entry per service (`alternate: {hosts, label, description}`,
   proxy mode only): extra hosts to the same upstream and path rules, with
-  its own always-timed open/closed switch, opened from the panel in the
+  its own always-timed open/closed switch (only the configured `durations`
+  are accepted), opened from the panel in the
   service's own row (`POST /api/services/{name}/alternate/open|close`).
   Independent from the main entry and its group, never reachable through
   `/api/v1`, API keys or the CLI; device passes and `/tv` pairing never

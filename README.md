@@ -188,7 +188,7 @@ services:
 
 - The panel shows a second button, duration selector and open/closed badge **in the service's own row**, with the description underneath. A service without `alternate` looks exactly as before.
 - Its state is independent: opening or closing the main entry (or its group) never touches it, and the other way round; it never shares a group switch.
-- It always expires: `POST /api/services/{name}/alternate/open` needs a positive `{"for": "1h"}` (no duration, or "until closed", is a `400`); `.../alternate/close` closes it. The scoped `/api/v1` keys, `hodor open` and `hodor close` cannot reach it.
+- It always expires: `POST /api/services/{name}/alternate/open` needs `{"for": "1h"}`, one of the configured `durations` (anything else, no duration or "until closed" is a `400`); `.../alternate/close` closes it. The scoped `/api/v1` keys, `hodor open` and `hodor close` cannot reach it.
 - Device passes never count on an alternate host while it is closed, whatever `pass_bypasses_closed` says, and `/tv` never hands out a PIN there, so nothing obtained through it can be carried to the main entry.
 - Removing `alternate` from the configuration drops its state: adding it back later starts closed.
 - `mode: forwardauth` services cannot have one (hodor does not see their traffic).

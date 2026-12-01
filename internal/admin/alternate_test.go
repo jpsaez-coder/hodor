@@ -52,6 +52,10 @@ func TestAlternateAPI_OpenClose(t *testing.T) {
 		{"negative duration", "/api/services/svc1/alternate/open", `{"for":"-1h"}`, http.StatusBadRequest, false},
 		{"forever", "/api/services/svc1/alternate/open", `{"for":"forever"}`, http.StatusBadRequest, false},
 		{"garbage", "/api/services/svc1/alternate/open", `{"for":"x"}`, http.StatusBadRequest, false},
+		{"outside the configured list", "/api/services/svc1/alternate/open", `{"for":"90m"}`, http.StatusBadRequest, false},
+		{"huge duration", "/api/services/svc1/alternate/open", `{"for":"8760h"}`, http.StatusBadRequest, false},
+		{"24h, last of the list", "/api/services/svc1/alternate/open", `{"for":"24h"}`, http.StatusNoContent, true},
+		{"same value, other spelling (60m = 1h)", "/api/services/svc1/alternate/open", `{"for":"60m"}`, http.StatusNoContent, true},
 		{"service without alternate", "/api/services/svcB/alternate/open", `{"for":"1h"}`, http.StatusNotFound, false},
 		{"unknown service", "/api/services/nope/alternate/open", `{"for":"1h"}`, http.StatusNotFound, false},
 		{"group name is not a service", "/api/services/grp/alternate/open", `{"for":"1h"}`, http.StatusNotFound, false},
@@ -75,7 +79,7 @@ func TestAlternateAPI_OpenClose(t *testing.T) {
 
 func TestAlternateAPI_AlwaysHasExpiry(t *testing.T) {
 	srv, st, _ := newTestServer(t, altCfg(t, nil))
-	if rec := postJSON(srv, "/api/services/svc1/alternate/open", `{"for":"2h"}`, bearerHeaders(srv)); rec.Code != http.StatusNoContent {
+	if rec := postJSON(srv, "/api/services/svc1/alternate/open", `{"for":"3h"}`, bearerHeaders(srv)); rec.Code != http.StatusNoContent {
 		t.Fatalf("open = %d", rec.Code)
 	}
 	got, _ := st.Get("alt/svc1")
@@ -317,5 +321,19 @@ func TestAlternateAPI_ConfigPutLifecycle(t *testing.T) {
 	}
 	if st.IsOpen("alt/geo") {
 		t.Fatal("re-added alternate entry came back open")
+	}
+}
+
+// The accepted durations follow the configuration, not a fixed list.
+func TestAlternateAPI_DurationsFollowConfig(t *testing.T) {
+	srv, st, _ := newTestServer(t, altCfg(t, func(c *config.Config) { c.Durations = []string{"15m", "48h"} }))
+	h := bearerHeaders(srv)
+	for body, want := range map[string]int{`{"for":"1h"}`: http.StatusBadRequest, `{"for":"15m"}`: http.StatusNoContent, `{"for":"48h"}`: http.StatusNoContent} {
+		if rec := postJSON(srv, "/api/services/svc1/alternate/open", body, h); rec.Code != want {
+			t.Errorf("%s = %d, want %d", body, rec.Code, want)
+		}
+	}
+	if !st.IsOpen("alt/svc1") {
+		t.Error("a configured duration should have opened it")
 	}
 }

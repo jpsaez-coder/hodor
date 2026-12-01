@@ -115,7 +115,8 @@ func (s *Server) alternateService(name string) (*config.Service, bool) {
 
 // handleAlternateOpen answers POST /api/services/{name}/alternate/open. The
 // alternate entry is always timed: a missing, empty or non-positive "for"
-// is a 400, never "until closed".
+// is a 400, never "until closed", and so is any duration outside the
+// configured durations.
 func (s *Server) handleAlternateOpen(w http.ResponseWriter, r *http.Request) {
 	svc, ok := s.alternateService(r.PathValue("name"))
 	if !ok {
@@ -131,6 +132,13 @@ func (s *Server) handleAlternateOpen(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "the alternate entry needs a positive duration"})
 		return
 	}
+	// Only the durations the panel offers (config durations) are accepted,
+	// compared as parsed values ("60m" is "1h"): the alternate entry has no
+	// other legitimate client, and this bounds how long it can stay open.
+	if !s.allowedDuration(dur) {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "duration is not one of the configured durations"})
+		return
+	}
 	key := svc.AlternateKey()
 	if err := s.state.Open(key, dur, s.actorLabel(r)); err != nil {
 		s.log.Error("alternate open failed", "key", key, "err", err)
@@ -138,6 +146,16 @@ func (s *Server) handleAlternateOpen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// allowedDuration reports whether d equals one of the configured durations.
+func (s *Server) allowedDuration(d time.Duration) bool {
+	for _, c := range s.cfg().ParsedDurations {
+		if c == d {
+			return true
+		}
+	}
+	return false
 }
 
 // handleAlternateClose answers POST /api/services/{name}/alternate/close.
